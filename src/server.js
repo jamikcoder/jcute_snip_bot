@@ -10,6 +10,7 @@ import { SERVICES, LEGACY, HAIRCUT_IDS, totalFor, AppError } from './catalog.js'
 import { availableSlots, lunchWindow, dayToUtc, toTime, fromTime } from './schedule.js';
 import { broadcast, broadcastLang, sendTelegram } from './telegram.js';
 import { startBot } from './bot.js';
+import { extras } from './extras.js';
 
 const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -120,6 +121,8 @@ app.use('/api', (req, _res, next) => {
   req.tgId = resolveTgId(req);
   next();
 });
+
+app.use('/api', extras);
 
 const auth = (req, res, next) =>
   req.tgId ? next() : res.status(401).json({ error: 'Iltimos, ilovani Telegram orqali oching.' });

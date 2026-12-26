@@ -99,3 +99,8 @@ model AiMessage {
 
   @@index([userId, createdAt])
 }
+model ServicePrice {
+  id        String   @id
+  price     Int
+  updatedAt DateTime @updatedAt
+}
