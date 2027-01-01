@@ -30,6 +30,71 @@
     setTimeout(() => (el.style.display = 'none'), 3000);
   }
 
+// ===== Adminga xabar tugmasi =====
+(() => {
+  const app = document.getElementById('app');
+  const tr = (uz, ru) => (localStorage.getItem('jcute_lang') === 'ru' ? ru : uz);
+
+  function say(text) {
+    const el = document.getElementById('toast');
+    el.textContent = text;
+    el.className = '';
+    el.style.display = 'block';
+    setTimeout(() => (el.style.display = 'none'), 3000);
+  }
+
+  function openForm() {
+    const modal = document.getElementById('modal');
+    modal.innerHTML = `<div class="overlay"><div class="sheet">
+      <h2>${tr('Adminga xabar', 'Сообщение админу')}</h2>
+      <textarea id="c-text" maxlength="1000" placeholder="${tr('Xabaringizni yozing...', 'Напишите сообщение...')}"></textarea>
+      <div class="row" style="margin-top:14px">
+        <button id="c-close">${tr('Yopish', 'Закрыть')}</button>
+        <button class="primary" id="c-send">${tr('Yuborish', 'Отправить')}</button>
+      </div>
+    </div></div>`;
+    const send = document.getElementById('c-send');
+    document.getElementById('c-close').onclick = () => (modal.innerHTML = '');
+    send.onclick = async () => {
+      const text = document.getElementById('c-text').value.trim();
+      if (!text) return say(tr('Xabar yozing.', 'Напишите сообщение.'));
+      send.disabled = true;
+      try {
+        const r = await fetch('/api/contact-admin', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-telegram-init-data': window.Telegram?.WebApp?.initData || ''
+          },
+          body: JSON.stringify({ text })
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error);
+        modal.innerHTML = '';
+        say(tr('Xabar yuborildi ✅', 'Сообщение отправлено ✅'));
+      } catch (e) {
+        say(e.message);
+        send.disabled = false;
+      }
+    };
+  }
+
+  function addButton() {
+    const page = app.querySelector('.page');
+    if (!page?.querySelector('[data-setlang]') || page.querySelector('#x-contact')) return;
+    const btn = document.createElement('button');
+    btn.id = 'x-contact';
+    btn.textContent = tr('✉️ Adminga xabar yuborish', '✉️ Написать админу');
+    btn.style.cssText = 'width:100%;margin-top:10px';
+    btn.onclick = openForm;
+    page.querySelector('section.card').appendChild(btn);
+  }
+
+  new MutationObserver(addButton).observe(app, { childList: true });
+  addButton();
+})();
+
+
   async function openName() {
     try {
       const { user } = await call('/me');

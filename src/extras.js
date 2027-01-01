@@ -13,6 +13,56 @@ const wrap = (fn) => (req, res) => fn(req, res).catch((e) => {
 const findUser = async (req) =>
   req.tgId ? prisma.user.findUnique({ where: { telegramId: BigInt(req.tgId) } }) : null;
 
+
+// ===== Adminga xabar =====
+const contactTimes = new Map();
+
+extras.post('/contact-admin', wrap(async (req, res) => {
+  const user = await findUser(req);
+  if (!user) return fail(res, 401, "Avval ro'yxatdan o'ting.");
+  const text = String(req.body.text || '').trim().slice(0, 1000);
+  if (!text) return fail(res, 400, 'Xabar yozing.');
+  if (Date.now() - (contactTimes.get(user.id) || 0) < 60000) {
+    return fail(res, 429, '1 daqiqadan keyin qayta yuboring.');
+  }
+  const r = await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/sendMessage`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: ADMIN_ID,
+      text: `✉️ Mijozdan xabar\n👤 ${user.firstName} ${user.lastName}\n📞 ${user.phone}\n\n${text}`
+    })
+  });
+  if (!r.ok) return fail(res, 502, "Xabar yuborilmadi. Keyinroq urinib ko'ring.");
+  contactTimes.set(user.id, Date.now());
+  res.json({ ok: true });
+}));
+
+// ===== Bekor qilinganlar: faqat oxirgi 7 kun =====
+extras.get('/admin/cancelled', wrap(async (req, res) => {
+  if (req.tgId !== ADMIN_ID) return fail(res, 403, 'Admin ruxsati kerak.');
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const rows = await prisma.booking.findMany({
+    where: { status: 'CANCELLED', updatedAt: { gte: weekAgo }, date: { gte: weekAgo } },
+    include: { user: true },
+    orderBy: { updatedAt: 'desc' }
+  });
+  res.json({
+    items: rows.map((b) => ({
+      id: b.id,
+      date: b.date.toISOString().slice(0, 10),
+      startTime: b.startTime,
+      endTime: b.endTime,
+      firstName: b.user.firstName,
+      lastName: b.user.lastName,
+      phone: b.user.phone,
+      reason: b.cancellationReason || '',
+      at: b.updatedAt
+    }))
+  });
+}));
+
+
 // Saqlangan narxlarni bazadan yuklash
 let loaded;
 const ensurePrices = () => (loaded ??= prisma.servicePrice.findMany()
